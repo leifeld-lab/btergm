@@ -818,23 +818,8 @@ tergmprepare <- function(formula, offset = TRUE, blockdiag = FALSE,
     l$offsmat[l$offsmat > 0] <- 1
     # make dependent network block-diagonal
     if (is.network(l$networks[[1]])) {  # network
-      attrnames <- network::list.vertex.attributes(l$networks[[1]])
-      attributes <- list()
-      for (i in 1:length(l$networks)) {
-        attrib <- list()
-        for (j in 1:length(attrnames)) {
-          attrib[[j]] <- network::get.vertex.attribute(l$networks[[i]],
-              attrnames[j])
-        }
-        attributes[[i]] <- attrib
-        l$networks[[i]] <- as.matrix(l$networks[[i]])
-      }
-      l$networks <- network::network(as.matrix(Matrix::bdiag(l$networks)),
-          directed = l$directed, bipartite = l$bipartite)
-      for (i in 1:length(attrnames)) {  # collate attributes and merge back in
-        attrib <- unlist(lapply(attributes, function(x) x[[i]]))
-        network::set.vertex.attribute(l$networks, attrnames[i], attrib)
-      }
+      l$networks <- blockdiag_network(l$networks, directed = l$directed,
+          bipartite = l$bipartite)
     } else {  # matrix
       l$networks <- network::network(as.matrix(Matrix::bdiag(l$networks)),
           directed = l$directed, bipartite = l$bipartite)
@@ -848,4 +833,83 @@ tergmprepare <- function(formula, offset = TRUE, blockdiag = FALSE,
   form3 <- gsub("\\s+", " ", form3)
   l$form <- paste(deparse(l$form[[2]]), deparse(l$form[[1]]), form3)
   return(l)  # return the environment with all the data
+}
+
+#' Collate a vertex or edge attribute across a list of network objects
+#'
+#' @noRd
+collate_network_attributes <- function(networks, list_fn, get_fn) {
+  attrnames <- unique(unlist(lapply(networks, list_fn), use.names = FALSE))
+  res <- list()
+  for (attr in attrnames) {
+    vals <- unlist(lapply(networks, function(nw) get_fn(nw, attr)),
+        recursive = FALSE, use.names = FALSE)
+    keep <- !vapply(vals, is.null, logical(1))
+    if (any(keep)) {
+      res[[attr]] <- list(vals = vals[keep], idx = which(keep))
+    }
+  }
+  res
+}
+
+#' Build a block-diagonal network object preserving vertex and edge attributes
+#'
+#' @noRd
+blockdiag_network <- function(networks, directed, bipartite) {
+  sizes <- vapply(networks, network::network.size, numeric(1))
+  total_n <- sum(sizes)
+  offsets <- c(0L, as.integer(cumsum(sizes[-length(sizes)])))
+  loops <- any(vapply(networks, network::has.loops, logical(1)))
+  multiple <- any(vapply(networks, network::is.multiplex, logical(1)))
+  nw_bd <- network::network.initialize(total_n, directed = directed,
+      bipartite = bipartite, loops = loops, multiple = multiple)
+
+  v_attrs <- collate_network_attributes(
+      networks,
+      network::list.vertex.attributes,
+      function(nw, attr) network::get.vertex.attribute(nw, attr, unlist = FALSE)
+  )
+  for (attr in names(v_attrs)) {
+    nw_bd <- network::set.vertex.attribute(nw_bd, attr, v_attrs[[attr]]$vals,
+        v = v_attrs[[attr]]$idx)
+  }
+
+  tails_list <- vector("list", length(networks))
+  heads_list <- vector("list", length(networks))
+  for (i in seq_along(networks)) {
+    eids <- network::valid.eids(networks[[i]])
+    if (length(eids) > 0L) {
+      mel_i <- networks[[i]][["mel"]][eids]
+      tails_list[[i]] <- vapply(mel_i, function(e) as.integer(e[["outl"]]),
+          integer(1)) + offsets[i]
+      heads_list[[i]] <- vapply(mel_i, function(e) as.integer(e[["inl"]]),
+          integer(1)) + offsets[i]
+    } else {
+      tails_list[[i]] <- integer(0)
+      heads_list[[i]] <- integer(0)
+    }
+  }
+  tails_vec <- unlist(tails_list, use.names = FALSE)
+  heads_vec <- unlist(heads_list, use.names = FALSE)
+  if (length(tails_vec) > 0L) {
+    nw_bd <- network::add.edges(nw_bd, as.list(tails_vec),
+        as.list(heads_vec))
+    e_attrs <- collate_network_attributes(
+        networks,
+        network::list.edge.attributes,
+        function(nw, attr) {
+          if (network::network.edgecount(nw, na.omit = FALSE) > 0L) {
+            network::get.edge.attribute(nw, attr, unlist = FALSE,
+                deleted.edges.omit = TRUE)
+          } else {
+            list()
+          }
+        }
+    )
+    for (attr in names(e_attrs)) {
+      nw_bd <- network::set.edge.attribute(nw_bd, attr, e_attrs[[attr]]$vals,
+          e = e_attrs[[attr]]$idx)
+    }
+  }
+  nw_bd
 }

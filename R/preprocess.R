@@ -42,6 +42,29 @@ is.mat.directed <- function(mat) {
   }
 }
 
+#' Extract valid edge IDs and normalized tail/head vertex indices
+#'
+#' @noRd
+extract_edge_endpoints <- function(nw, onemode, bip = NULL) {
+  eids <- network::valid.eids(nw)
+  if (length(eids) == 0L) {
+    return(list(eids = integer(0), tail = integer(0), head = integer(0)))
+  }
+  mel <- nw[["mel"]][eids]
+  t_idx <- vapply(mel, function(e) as.integer(e[["outl"]]), integer(1))
+  h_idx <- vapply(mel, function(e) as.integer(e[["inl"]]), integer(1))
+  if (!onemode) {
+    if (is.null(bip)) {
+      bip <- as.integer(network::get.network.attribute(nw, "bipartite"))
+    }
+    r_idx <- ifelse(t_idx <= bip, t_idx, h_idx)
+    c_idx <- ifelse(t_idx <= bip, h_idx, t_idx) - bip
+    t_idx <- r_idx
+    h_idx <- c_idx
+  }
+  list(eids = eids, tail = t_idx, head = h_idx)
+}
+
 #' How many NAs are there per row or column?
 #' 
 #' How many NAs are there per row or column?
@@ -558,6 +581,7 @@ adjust <- function(source, target, remove = TRUE, add = TRUE, value = NA,
   sources.directed <- list()  # is the source network directed?
   sources.matrixnames <- list()  # names of additional matrices
   sources.matrices <- list()  # additional matrices stored in the source network
+  sources.edgeattrs <- list()  # edge attributes stored in the source network
   targets.attribnames <- list()  # names of additional vertex attributes
   targets.attributes <- list()  # additional vertex attributes
   targets.types <- list()  # matrix, network etc.
@@ -603,6 +627,31 @@ adjust <- function(source, target, remove = TRUE, add = TRUE, value = NA,
       }
       sources.matrices[[i]] <- matrices
       rm(temp)
+
+      e_attrnames <- setdiff(network::list.edge.attributes(sources[[i]]), "na")
+      if (length(e_attrnames) > 0L &&
+          network::network.edgecount(sources[[i]], na.omit = FALSE) > 0L &&
+          !network::is.multiplex(sources[[i]]) &&
+          !network::is.hyper(sources[[i]])) {
+        ep <- extract_edge_endpoints(sources[[i]], sources.onemode[[i]])
+        old_t <- ep$tail
+        old_h <- ep$head
+        if (sources.onemode[[i]] && !sources.directed[[i]]) {
+          mt <- pmin(old_t, old_h)
+          mh <- pmax(old_t, old_h)
+          old_t <- mt
+          old_h <- mh
+        }
+        e_vals <- lapply(e_attrnames, function(a) {
+          network::get.edge.attribute(sources[[i]], a, unlist = FALSE,
+              deleted.edges.omit = TRUE)
+        })
+        names(e_vals) <- e_attrnames
+        sources.edgeattrs[[i]] <- list(
+            keys = paste(old_t, old_h, sep = ":"),
+            vals = e_vals
+        )
+      }
 
       sources[[i]] <- as.matrix(sources[[i]])  # convert to matrix
     } else if (is.matrix(sources[[i]])) {
@@ -653,6 +702,10 @@ adjust <- function(source, target, remove = TRUE, add = TRUE, value = NA,
     if (is.null(colnames(targets[[i]])) && !is.null(rownames(targets[[i]])) &&
         nrow(targets[[i]]) == ncol(targets[[i]])) {
       colnames(targets[[i]]) <- rownames(targets[[i]])
+    }
+    if (length(sources.edgeattrs) >= i && !is.null(sources.edgeattrs[[i]])) {
+      sources.edgeattrs[[i]]$row_names <- rownames(sources[[i]])
+      sources.edgeattrs[[i]]$col_names <- colnames(sources[[i]])
     }
   }
 
@@ -1075,6 +1128,40 @@ adjust <- function(source, target, remove = TRUE, add = TRUE, value = NA,
         } else {
           sources[[i]] <- set.vertex.attribute(sources[[i]],
               sources.attribnames[[i]][j], sources.attributes[[i]][[j]])
+        }
+      }
+      if (length(sources.edgeattrs) >= i && !is.null(sources.edgeattrs[[i]]) &&
+          !is.null(sources.edgeattrs[[i]]$row_names) &&
+          !is.null(sources.edgeattrs[[i]]$col_names) &&
+          !is.null(temp.rownames) && !is.null(temp.colnames)) {
+        ea <- sources.edgeattrs[[i]]
+        ep <- extract_edge_endpoints(sources[[i]], sources.onemode[[i]],
+            bip = length(temp.rownames))
+        if (length(ep$eids) > 0L) {
+          mapped_t <- match(temp.rownames[ep$tail], ea$row_names)
+          mapped_h <- match(temp.colnames[ep$head], ea$col_names)
+          if (sources.onemode[[i]] && !sources.directed[[i]]) {
+            mt <- pmin(mapped_t, mapped_h)
+            mh <- pmax(mapped_t, mapped_h)
+            mapped_t <- mt
+            mapped_h <- mh
+          }
+          valid_map <- !is.na(mapped_t) & !is.na(mapped_h)
+          new_keys <- rep(NA_character_, length(mapped_t))
+          new_keys[valid_map] <- paste(mapped_t[valid_map], mapped_h[valid_map],
+              sep = ":")
+          pos <- match(new_keys, ea$keys)
+          matched <- !is.na(pos)
+          if (any(matched)) {
+            for (a in names(ea$vals)) {
+              vals <- ea$vals[[a]][pos[matched]]
+              keep <- !vapply(vals, is.null, logical(1))
+              if (any(keep)) {
+                sources[[i]] <- network::set.edge.attribute(sources[[i]], a,
+                    vals[keep], e = ep$eids[matched][keep])
+              }
+            }
+          }
         }
       }
     }
