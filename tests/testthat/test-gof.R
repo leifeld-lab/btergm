@@ -32,6 +32,30 @@ test_that("basic GOF functionality works", {
   expect_true(fs, 5)
 })
 
+test_that("boxplot GOF keeps a non-zero last category", {
+  # complete graph on 4 nodes: all 4 nodes have degree 3, the last category
+  m <- matrix(1, 4, 4)
+  diag(m) <- 0
+  g <- btergm::createGOF(simulations = list(m, m), target = list(m),
+                         statistics = c(btergm::deg), verbose = FALSE)
+  expect_equal(rownames(g[[1]]$stats), as.character(0:3))
+  expect_equal(g[[1]]$stats$obs, c(0, 0, 0, 4))
+  expect_equal(g[[1]]$stats$`sim: mean`, c(0, 0, 0, 4))
+
+  # several target networks: no t test for constant values
+  g <- btergm::createGOF(simulations = list(m, m, m, m), target = list(m, m),
+                         statistics = c(btergm::deg), verbose = FALSE)
+  expect_equal(g[[1]]$stats$`obs: mean`, c(0, 0, 0, 4))
+  expect_equal(g[[1]]$stats$`sim: mean`, c(0, 0, 0, 4))
+
+  # target network with fewer nodes than the simulated networks
+  g <- btergm::createGOF(simulations = list(m, m), target = list(m[1:3, 1:3]),
+                         statistics = c(btergm::deg), verbose = FALSE)
+  expect_equal(rownames(g[[1]]$stats), as.character(0:3))
+  expect_equal(g[[1]]$stats$obs, c(0, 0, 3, 0))
+  expect_equal(g[[1]]$stats$`sim: mean`, c(0, 0, 0, 4))
+})
+
 test_that("checkdegeneracy works with btergm and mtergm", {
   set.seed(12345)
   networks <- list()
