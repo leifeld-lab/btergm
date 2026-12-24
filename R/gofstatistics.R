@@ -174,7 +174,7 @@ deg <- function(mat, ...) {
 #'   for the first mode
 #' @export
 b1deg <- function(mat, ...) {
-  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b1degree(0:nrow(mat)))
+  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b1degree(0:ncol(mat)))
   names(d) <- 0:(length(d)- 1)
   attributes(d)$label <- "Degree (first mode)"
   return(d)
@@ -184,7 +184,7 @@ b1deg <- function(mat, ...) {
 #'   for the second mode
 #' @export
 b2deg <- function(mat, ...) {
-  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b2degree(0:ncol(mat)))
+  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b2degree(0:nrow(mat)))
   names(d) <- 0:(length(d)- 1)
   attributes(d)$label <- "Degree (second mode)"
   return(d)
