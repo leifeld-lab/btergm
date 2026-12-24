@@ -225,7 +225,7 @@ kstar <- function(mat, ...) {
 #'   for the first mode
 #' @export
 b1star <- function(mat, ...) {
-  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b1star(0:nrow(mat)))
+  d <- c(0, ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b1star(1:ncol(mat))))
   names(d) <- 0:(length(d) - 1)
   attributes(d)$label <- "k-star (first mode)"
   return(d)
@@ -235,7 +235,7 @@ b1star <- function(mat, ...) {
 #'   for the second mode
 #' @export
 b2star <- function(mat, ...) {
-  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b2star(0:nrow(mat)))
+  d <- c(0, ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE, bipartite = TRUE) ~ b2star(1:nrow(mat))))
   names(d) <- 0:(length(d) - 1)
   attributes(d)$label <- "k-star (second mode)"
   return(d)
@@ -245,7 +245,10 @@ b2star <- function(mat, ...) {
 #'   distribution
 #' @export
 ostar <- function(mat, ...) {
-  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = TRUE) ~ ostar(0:(nrow(mat) - 1)))
+  d <- 0
+  if (nrow(mat) > 1) {
+    d <- c(d, ergm::summary_formula(network::network(as.matrix(mat), directed = TRUE) ~ ostar(1:(nrow(mat) - 1))))
+  }
   names(d) <- 0:(length(d) - 1)
   attributes(d)$label <- "Outgoing k-star"
   return(d)
@@ -255,7 +258,10 @@ ostar <- function(mat, ...) {
 #'   distribution
 #' @export
 istar <- function(mat, ...) {
-  d <- ergm::summary_formula(network::network(as.matrix(mat), directed = TRUE) ~ istar(0:(nrow(mat) - 1)))
+  d <- 0
+  if (nrow(mat) > 1) {
+    d <- c(d, ergm::summary_formula(network::network(as.matrix(mat), directed = TRUE) ~ istar(1:(nrow(mat) - 1))))
+  }
   names(d) <- 0:(length(d) - 1)
   attributes(d)$label <- "Incoming k-star"
   return(d)
