@@ -60,6 +60,13 @@ test_that("checkdegeneracy works with btergm and mtergm", {
   expect_output(checkdegeneracy(fit2), "Sample statistics summary")
 })
 
+test_that("bipartite degree statistics cover all degrees of each mode", {
+  m <- matrix(1, 2, 5)  # complete: first mode degree 5, second mode degree 2
+  expect_equal(as.vector(btergm::b1deg(m)), c(0, 0, 0, 0, 0, 2))
+  expect_equal(as.vector(btergm::b2deg(m)), c(0, 0, 5))
+  expect_equal(as.vector(btergm::b2deg(t(m))), c(0, 0, 0, 0, 0, 2))
+})
+
 test_that("gof statistics for vectors work", {
   skip_on_cran()
   skip_if_not_installed("ergm", minimum_version = "4.8.1")
