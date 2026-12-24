@@ -211,6 +211,7 @@ ideg <- function(mat, ...) {
 #' @describeIn gof-statistics Multivariate GOF statistic: k-star distribution
 #' @export
 kstar <- function(mat, ...) {
+  # Avoid the undefined zero-star change statistic while retaining its zero entry.
   d <- 0
   if (nrow(mat) > 1) {
     d <- c(d, ergm::summary_formula(network::network(as.matrix(mat), directed = FALSE) ~ kstar(1:(nrow(mat) - 1))))

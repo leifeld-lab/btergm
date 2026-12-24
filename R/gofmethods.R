@@ -668,6 +668,7 @@ gof.btergm <- function(object, target = NULL, formula = getformula(object),
       expr = {
         if ("tbergm" %in% class(object)) {
           sim[[index]] <- apply(coefs, 1, function(x) {
+            # Time-specific covariate names differ from the block model's names.
             ergm::simulate_formula(form,
                                    nsim = 1,
                                    coef = unname(x),
