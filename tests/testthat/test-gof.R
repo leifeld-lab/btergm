@@ -141,6 +141,8 @@ test_that("gof statistics for vectors work", {
   expect_length(s, 10)
   expect_contains(class(s), "numeric")
   expect_equal(sum(s), 442)
+  expect_equal(as.numeric(s[1]), 0)
+  expect_equal(as.numeric(kstar(matrix(0, 1, 1))), 0)
   
   # b1star
   expect_no_error(s <- b1star(mat))

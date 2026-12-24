@@ -668,9 +668,10 @@ gof.btergm <- function(object, target = NULL, formula = getformula(object),
       expr = {
         if ("tbergm" %in% class(object)) {
           sim[[index]] <- apply(coefs, 1, function(x) {
+            # Time-specific covariate names differ from the block model's names.
             ergm::simulate_formula(form,
                                    nsim = 1,
-                                   coef = x,
+                                   coef = unname(x),
                                    constraints = ~ .,
                                    control = ergm::control.simulate.formula(MCMC.interval = MCMC.interval,
                                                                             MCMC.burnin = MCMC.burnin))
@@ -685,7 +686,7 @@ gof.btergm <- function(object, target = NULL, formula = getformula(object),
         }
       }, 
       error = function(e) {
-        if (grep("elements, while the model requires", as.character(e))) {
+        if (grepl("elements, while the model requires", conditionMessage(e))) {
           message("Error: The number of ERGM coefficients does not correspond to the number of parameters the simulation function is expecting. This can occur if you employ curved model terms, such as gwesp, gwdegree etc., without explicitly adding ', fixed = TRUE' to the model term, for example '+ gwesp(0.5, fixed = TRUE). The MPLE-based estimation strategy currently does not permit curved terms (i.e., the parameters must be fixed). Please add ', fixed = TRUE' to the respective model term(s) while estimating the model and then use the gof function again. The original error message from the ergm package will follow.")
           stop(e)
         } else {
