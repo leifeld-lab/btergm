@@ -881,8 +881,8 @@ aucpr <- function(pred, precision, recall) {
     # correctly interpolate between them. This is done according to
     # Davis & Goadrich,
     #"The Relationship Between Precision-Recall and ROC Curves", ICML'06
-    for (i in seq_along(rec[-length(rec)])) {
-      if (tp[i + 1] - tp[i] > 2) {
+    for (i in rev(seq_along(rec[-length(rec)]))) {  # append() shifts later points
+      if (tp[i + 1] - tp[i] > 1) {
         skew = (fp[i + 1] - fp[i]) / (tp[i + 1] - tp[i])
         x = seq(1, tp[i + 1] - tp[i], by = 1)
         rec <- append(rec, (x + tp[i]) / n.pos, after = i)

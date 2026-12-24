@@ -423,3 +423,34 @@ test_that("tie prediction gof statistics work", {
   expect_gt(g[[1]]$auc.pr, 0)
   expect_lt(g[[1]]$auc.pr, 1)
 })
+
+test_that("AUC-PR interpolates each pair of points at its own position", {
+  # three tied score groups; reference: Davis and Goadrich (2006), Section 4
+  score <- rep(c(3, 2, 1), c(10, 20, 70))
+  y <- c(rep(c(1, 0), c(8, 2)), rep(c(1, 0), c(10, 10)),
+         rep(c(1, 0), c(7, 63)))
+  pred <- ROCR::prediction(score, y)
+  perf <- ROCR::performance(pred, "ppv", "tpr")
+  precision <- perf@y.values[[1]]
+  precision[1] <- 1
+  tp <- c(0, 8, 18, 25)
+  fp <- c(0, 2, 12, 75)
+  recall <- 0
+  prec <- 1
+  for (k in 2:4) {
+    x <- seq_len(tp[k] - tp[k - 1])
+    fpx <- fp[k - 1] + (fp[k] - fp[k - 1]) / (tp[k] - tp[k - 1]) * x
+    recall <- c(recall, (tp[k - 1] + x) / 25)
+    prec <- c(prec, (tp[k - 1] + x) / (tp[k - 1] + x + fpx))
+  }
+  expected <- sum(diff(recall) * (head(prec, -1) + tail(prec, -1)) / 2)
+  expect_equal(btergm:::aucpr(pred, list(precision), perf@x.values), expected)
+
+  # two points with 1 and 3 true positives need one point in between:
+  # precision 1, 1, 2 / 5, 3 / 9 at recall 0, 1 / 3, 2 / 3, 1
+  pred <- ROCR::prediction(c(2, rep(1, 8)), c(1, 1, 1, rep(0, 6)))
+  perf <- ROCR::performance(pred, "ppv", "tpr")
+  precision <- perf@y.values[[1]]
+  precision[1] <- 1
+  expect_equal(btergm:::aucpr(pred, list(precision), perf@x.values), 31 / 45)
+})
