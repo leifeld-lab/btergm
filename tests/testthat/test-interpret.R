@@ -153,3 +153,18 @@ test_that("edgeprob works with ergm, btergm, and mtergm objects, with and withou
   # test validity of coefficients
   expect_equivalent(coef(fit1) - coef(fit3), rep(0, 4), tolerance = 0.1)
 })
+
+test_that("interpret type 'node' with several senders uses i -> j ties", {
+  nw <- network::network(matrix(c(0, 1, 0, 1,  0, 0, 1, 0,
+                                  1, 0, 0, 0,  0, 1, 1, 0), 4))
+  network::set.vertex.attribute(nw, "x", 1:4)
+  model <- suppressMessages(ergm::ergm(nw ~ edges + nodeicov("x")))
+  res <- btergm::interpret(model, coefficients = c(0, 1), type = "node",
+                           i = 2:3, j = 1)
+  # dyads are independent; 2 -> 1 and 3 -> 1 have receiver covariate x = 1
+  p <- plogis(1)
+  both <- res[res[, 2] == 1 & res[, 3] == 1, "probability"]
+  none <- res[res[, 2] == 0 & res[, 3] == 0, "probability"]
+  expect_equal(unname(both), p^2)
+  expect_equal(unname(none), (1 - p)^2)
+})
