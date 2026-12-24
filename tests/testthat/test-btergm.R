@@ -214,3 +214,115 @@ test_that("bipartite network objects work, including composition change, with an
   expect_equal(dim(confint(model3)), c(4, 4))
   expect_equal(dim(confint(model4)), c(4, 4))
 })
+
+test_that("tergmprepare preserves edge attributes including zero-valued, partial, and empty-step cases", {
+  nw1 <- network::network.initialize(3, directed = FALSE)
+  nw2 <- network::network(matrix(c(0, 1, 0, 1, 0, 1, 0, 1, 0), 3, 3), directed = FALSE)
+  network::set.edge.attribute(nw2, "tie_count", c(0, 5))
+  network::set.edge.attribute(nw2, "tag", c("a", "b"))
+  nw3 <- network::network(matrix(c(0, 1, 0, 1, 0, 0, 0, 0, 0), 3, 3), directed = FALSE)
+  network::set.edge.attribute(nw3, "tie_count", 3)
+
+  nws <- list(nw1, nw2, nw3)
+  prep <- tergmprepare(nws ~ sum + nonzero, offset = FALSE, blockdiag = TRUE, verbose = FALSE)
+  bd <- prep$networks
+
+  expect_true("tie_count" %in% network::list.edge.attributes(bd))
+  expect_true("tag" %in% network::list.edge.attributes(bd))
+  expect_equal(network::network.edgecount(bd), 3)
+  expect_equal(unname(as.matrix(bd, attrname = "tie_count")[4:6, 4:6]),
+      matrix(c(0, 0, 0, 0, 0, 5, 0, 5, 0), 3, 3))
+  expect_equal(unname(as.matrix(bd, attrname = "tie_count")[7:9, 7:9]),
+      matrix(c(0, 3, 0, 3, 0, 0, 0, 0, 0), 3, 3))
+  expect_equal(unname(as.matrix(bd)[4:6, 4:6]),
+      matrix(c(0, 1, 0, 1, 0, 1, 0, 1, 0), 3, 3))
+  expect_equal(network::get.edge.attribute(bd, "tag", unlist = FALSE),
+      list("a", "b", NULL))
+  expect_equal(unname(ergm::summary_formula(bd ~ sum, response = "tie_count")), 8)
+  el <- network::as.edgelist(bd, attrname = "tie_count")
+  expect_equal(unname(el[, 3]), c(0, 5, 3))
+})
+
+test_that("mtergm estimation works for valued ERGMs and with composition change", {
+  set.seed(1)
+  nws <- lapply(1:3, function(t) {
+    m <- matrix(rbinom(25, 1, 0.3), 5, 5)
+    diag(m) <- 0
+    nw <- network::network(m, directed = TRUE)
+    ec <- network::network.edgecount(nw)
+    network::set.edge.attribute(nw, "tie_count", sample(1:4, ec, replace = TRUE))
+    nw
+  })
+
+  set.seed(42)
+  fit <- mtergm(nws ~ sum + nonzero, response = "tie_count",
+      reference = ~DiscUnif(0, 4), verbose = FALSE)
+  expect_s4_class(fit, "mtergm")
+  expect_s3_class(fit@ergm, "ergm")
+  expect_equal(names(coef(fit)), c("sum", "nonzero"))
+  expect_length(coef(fit), 2)
+
+  # Match direct ergm() call on the prepared block-diagonal network and offset
+  prep <- tergmprepare(nws ~ sum + nonzero, offset = FALSE, blockdiag = TRUE, verbose = FALSE)
+  networks <- prep$networks
+  offsmat <- prep$offsmat
+  set.seed(42)
+  fit_direct <- ergm::ergm(
+      networks ~ sum + nonzero + offset(edgecov(offsmat)),
+      offset.coef = -Inf,
+      response = "tie_count",
+      reference = ~DiscUnif(0, 4),
+      eval.loglik = TRUE
+  )
+  expect_equal(coef(fit), coef(fit_direct)[-3], tolerance = 1e-6)
+
+  # Verify composition change (auto.adjust = TRUE) with permuted node labels and NA edges
+  set.seed(2)
+  nws_adj <- lapply(1:3, function(t) {
+    m <- matrix(rbinom(25, 1, 0.4), 5, 5)
+    diag(m) <- 0
+    nodes <- if (t == 2) rev(letters[1:5]) else letters[1:5]
+    rownames(m) <- colnames(m) <- nodes
+    nw <- network::network(m, directed = TRUE)
+    ec <- network::network.edgecount(nw)
+    network::set.edge.attribute(nw, "tie_count", sample(1:4, ec, replace = TRUE))
+    nw
+  })
+  # Mark a retained edge as missing (na = TRUE) while keeping its tie_count
+  eid_ab <- network::get.edgeIDs(nws_adj[[1]], v = 1, alter = 2)
+  if (length(eid_ab) == 0L) {
+    network::add.edge(nws_adj[[1]], 1, 2, names.eval = "tie_count", vals.eval = 3)
+  }
+  nws_adj[[1]][1, 2] <- NA
+  covs_adj <- lapply(1:3, function(t) {
+    m <- matrix(rnorm(16), 4, 4)
+    rownames(m) <- colnames(m) <- letters[1:4]
+    m
+  })
+  fit_adj <- mtergm(nws_adj ~ sum + nonzero + edgecov(covs_adj),
+      response = "tie_count", reference = ~DiscUnif(0, 4), verbose = FALSE)
+  expect_true(fit_adj@auto.adjust)
+  expect_length(coef(fit_adj), 3)
+
+  bd_adj <- fit_adj@data$networks
+  expect_true("tie_count" %in% network::list.edge.attributes(bd_adj))
+  bd_adj_tc <- as.matrix(bd_adj, attrname = "tie_count")
+  bd_adj_bin <- as.matrix(bd_adj)
+  for (t in 1:3) {
+    idx <- ((t - 1) * 4 + 1):(t * 4)
+    expected_tc <- as.matrix(nws_adj[[t]], attrname = "tie_count")[letters[1:4], letters[1:4]]
+    expected_bin <- as.matrix(nws_adj[[t]])[letters[1:4], letters[1:4]]
+    expect_equal(unname(bd_adj_tc[idx, idx][letters[1:4], letters[1:4]]),
+        unname(expected_tc))
+    expect_equal(unname(bd_adj_bin[idx, idx][letters[1:4], letters[1:4]]),
+        unname(expected_bin))
+  }
+  expect_true(is.na(bd_adj_bin[1, 2]))
+
+  # Verify adjust() preserves and reorders edge attributes when node labels are permuted
+  target_mat <- matrix(0, 4, 4, dimnames = list(letters[1:4], letters[1:4]))
+  adj_nw <- adjust(nws_adj[[2]], target_mat)
+  expect_equal(network::network.vertex.names(adj_nw), letters[1:4])
+  expect_equal(unname(as.matrix(adj_nw, attrname = "tie_count")),
+      unname(as.matrix(nws_adj[[2]], attrname = "tie_count")[letters[1:4], letters[1:4]]))
+})
