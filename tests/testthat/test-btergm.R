@@ -326,3 +326,15 @@ test_that("mtergm estimation works for valued ERGMs and with composition change"
   expect_equal(unname(as.matrix(adj_nw, attrname = "tie_count")),
       unname(as.matrix(nws_adj[[2]], attrname = "tie_count")[letters[1:4], letters[1:4]]))
 })
+
+test_that("print and plot methods for degeneracy objects are registered", {
+  x <- structure(list(target.stats = list(c(edges = 3)),
+      sim = list(matrix(1:5, 5, 1, dimnames = list(NULL, "edges")))),
+      class = "degeneracy")
+  # call from the base environment so that only registered methods are found
+  expect_message(eval(quote(print(x)), list(x = x), baseenv()),
+      "Degeneracy check for network 1")
+  pdf(NULL)
+  on.exit(dev.off())
+  expect_null(eval(quote(plot(x)), list(x = x), baseenv()))
+})
