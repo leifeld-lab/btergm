@@ -222,7 +222,7 @@ reduce.matrix <- function(sim, obs) {
   
   numsim <- ncol(as.matrix(sim))
   numobs <- ncol(as.matrix(obs))
-  xlabels <- rownames(obs)
+  xlabels <- rownames(if (nrow(sim) > NROW(obs)) sim else obs)
   
   # if geodist statistic: put aside the last 'Inf' row
   if (is.null(rownames(sim)) || rownames(sim)[nrow(sim)] == "Inf") {
@@ -242,38 +242,39 @@ reduce.matrix <- function(sim, obs) {
   
   # find first empty row for simulation matrix
   sim.rs <- rowSums(sim)
-  sim.remove <- length(sim.rs)  # at which row index can removal start?
-  for (i in (length(sim.rs) - 1):1) {
+  sim.remove <- length(sim.rs) + 1  # at which row index can removal start?
+  for (i in length(sim.rs):1) {
     if (sim.rs[i] == 0 && sim.remove == (i + 1)) {
       sim.remove <- i  # remember which is the first empty row
     }
   }
   
   if (!is.matrix(obs)) {  # one network is compared
-    obs.remove <- length(obs)
-    for (i in (length(obs) - 1):1) {
+    obs.remove <- length(obs) + 1
+    for (i in length(obs):1) {
       if (obs[i] == 0 && obs.remove == (i + 1)) {
         obs.remove <- i
       }
     }
   } else {  # several networks are compared
     obs.rs <- rowSums(obs)
-    obs.remove <- length(obs.rs)
-    for (i in (length(obs.rs) - 1):1) {
+    obs.remove <- length(obs.rs) + 1
+    for (i in length(obs.rs):1) {
       if (obs.rs[i] == 0 && obs.remove == (i + 1)) {
         obs.remove <- i
       }
     }
   }
   rem <- max(c(obs.remove, sim.remove), na.rm = TRUE)  # which one is longer?
+  rem <- min(rem, max(NROW(obs), nrow(sim)))  # no empty row to keep at the end
   
   # remove unnecessary rows
   if (!is.matrix(obs)) {  # get rid of empty observations or rows of obs
-    obs <- matrix(obs[-(rem:length(obs))], ncol = numobs)
+    obs <- matrix(obs[seq_len(min(rem, length(obs)))], ncol = numobs)
   } else {
-    obs <- matrix(obs[-(rem:nrow(obs)), ], ncol = numobs)
+    obs <- matrix(obs[seq_len(min(rem, nrow(obs))), ], ncol = numobs)
   }
-  sim <- matrix(sim[-(rem:nrow(sim)), ], ncol = numsim)  # same for sim stats
+  sim <- matrix(sim[seq_len(min(rem, nrow(sim))), ], ncol = numsim)  # same for sim stats
   
   if (nrow(obs) < rem) {
     for (i in (nrow(obs) + 1):rem) {
@@ -322,7 +323,7 @@ reduce.matrix <- function(sim, obs) {
     x.min <- apply(sim, 1, min)
     x.max <- apply(sim, 1, max)
     x.median <- apply(sim, 1, median)
-    x.pval <- numeric()
+    x.pval <- rep(NA_real_, nrow(sim))
     for (i in 1:nrow(sim)) {
       tryCatch(
         expr = {
