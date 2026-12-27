@@ -158,13 +158,19 @@ test_that("interpret type 'node' with several senders uses i -> j ties", {
   nw <- network::network(matrix(c(0, 1, 0, 1,  0, 0, 1, 0,
                                   1, 0, 0, 0,  0, 1, 1, 0), 4))
   network::set.vertex.attribute(nw, "x", 1:4)
-  model <- suppressMessages(ergm::ergm(nw ~ edges + nodeicov("x")))
+  model <- suppressMessages(ergm::ergm(nw ~ edges + nodeocov("x")))
   res <- btergm::interpret(model, coefficients = c(0, 1), type = "node",
                            i = 2:3, j = 1)
-  # dyads are independent; 2 -> 1 and 3 -> 1 have receiver covariate x = 1
-  p <- plogis(1)
-  both <- res[res[, 2] == 1 & res[, 3] == 1, "probability"]
-  none <- res[res[, 2] == 0 & res[, 3] == 0, "probability"]
-  expect_equal(unname(both), p^2)
-  expect_equal(unname(none), (1 - p)^2)
+  # Independent dyads have sender covariates x = 2 and x = 3.
+  p2 <- plogis(2)
+  p3 <- plogis(3)
+  expect_equal(colnames(res), c("probability", "Sender 2", "Sender 3"))
+  prob <- function(s2, s3) {
+    unname(res[res[, "Sender 2"] == s2 & res[, "Sender 3"] == s3,
+               "probability"])
+  }
+  expect_equal(prob(1, 1), p2 * p3)
+  expect_equal(prob(1, 0), p2 * (1 - p3))
+  expect_equal(prob(0, 1), (1 - p2) * p3)
+  expect_equal(prob(0, 0), (1 - p2) * (1 - p3))
 })
