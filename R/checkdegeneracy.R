@@ -147,6 +147,7 @@ setMethod("checkdegeneracy", signature = className("btergm", "btergm"),
 
 
 #' @rdname checkdegeneracy
+#' @export
 print.degeneracy <- function(x, center = FALSE, t = 1:length(x$sim),
     terms = 1:length(x$target.stats[[1]]), ...) {
   for (i in t) {
@@ -176,6 +177,7 @@ print.degeneracy <- function(x, center = FALSE, t = 1:length(x$sim),
 }
 
 #' @rdname checkdegeneracy
+#' @export
 plot.degeneracy <- function(x, center = TRUE, t = 1:length(x$sim),
     terms = 1:length(x$target.stats[[1]]), vbar = TRUE, main = NULL,
     xlab = NULL, target.col = "red", target.lwd = 3, ...) {
