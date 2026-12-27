@@ -38,19 +38,13 @@ jobs:
         shell: Rscript {0}
 
       - name: Upload coverage to Codecov
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         run: |
-          if (nzchar(Sys.getenv("CODECOV_TOKEN"))) {
-            covr::codecov(
-              coverage = readRDS(file.path(Sys.getenv("RUNNER_TEMP"), "coverage.rds")),
-              quiet = FALSE
-            )
-          } else {
-            message("Codecov upload skipped: CODECOV_TOKEN is not available.")
-          }
+          covr::codecov(
+            coverage = readRDS(file.path(Sys.getenv("RUNNER_TEMP"), "coverage.rds")),
+            quiet = FALSE
+          )
         shell: Rscript {0}
-
+      
       - name: Show testthat output
         if: always()
         run: |
