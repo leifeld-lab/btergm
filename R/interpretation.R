@@ -449,6 +449,7 @@ dointerpret <- function(l, coefficients, type, i, j, t) {
     for (i in t) {
       m <- length(node_i[[i]])
       n <- length(node_j[[i]])
+      swapped <- m > 1 && n == 1  # several senders, one receiver
       if (m == 1 && n > 1) {
         labels <- c("Sender", "Receiver")
       } else if (m > 1 && n == 1) {
@@ -476,7 +477,11 @@ dointerpret <- function(l, coefficients, type, i, j, t) {
       for (l in 1:nrow(vecs)) {
         ik <- node_i[[i]]
         jk <- node_j[[i]]
-        networks[[i]][ik, jk] <- vecs[l, ]
+        if (swapped) {
+          networks[[i]][jk, ik] <- vecs[l, ]
+        } else {
+          networks[[i]][ik, jk] <- vecs[l, ]
+        }
         stat <- summary(form, response = NULL)
         if (length(stat) != length(coefficients)) {
           stop(paste("Number of coefficients and statistics differ.",
