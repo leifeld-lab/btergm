@@ -6,7 +6,7 @@ Temporal Exponential Random Graph Models (TERGM) estimated by maximum pseudolike
 
 [![R-CMD-check](https://github.com/leifeld/btergm/actions/workflows/check-standard.yaml/badge.svg)](https://github.com/leifeld/btergm/actions/workflows/check-standard.yaml)
 [![test-coverage](https://github.com/leifeld/btergm/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/leifeld/btergm/actions/workflows/test-coverage.yaml)
-[![coverage status](https://codecov.io/gh/leifeld/btergm/branch/master/graph/badge.svg)](https://codecov.io/github/leifeld/btergm?branch=master)
+[![codecov](https://codecov.io/gh/leifeld-lab/btergm/graph/badge.svg?token=X2lxJPulR3)](https://codecov.io/gh/leifeld-lab/btergm)
 
 # Installation
 
