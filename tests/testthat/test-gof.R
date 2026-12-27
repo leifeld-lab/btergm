@@ -209,6 +209,21 @@ test_that("gof statistics for vectors work", {
   expect_equal(sum(s), 120)
 })
 
+test_that("star statistics match the number of k-stars per degree", {
+  # sum of choose(degree, k) over the nodes, with 0 at k = 0 as in kstar()
+  stars <- function(degree, kmax) {
+    c(0, sapply(seq_len(kmax), function(k) sum(choose(degree, k))))
+  }
+  m <- matrix(1, 2, 5)  # complete bipartite network
+  expect_equal(as.vector(btergm::b1star(m)), stars(rowSums(m), 5))
+  expect_equal(as.vector(btergm::b2star(m)), stars(colSums(m), 2))
+  a <- matrix(0, 4, 4)
+  a[1, 2:4] <- 1
+  a[2, 3] <- 1
+  expect_equal(as.vector(btergm::ostar(a)), stars(rowSums(a), 3))
+  expect_equal(as.vector(btergm::istar(a)), stars(colSums(a), 3))
+})
+
 test_that("gof statistics for single values work", {
   skip_on_cran()
   skip_if_not_installed("ergm", minimum_version = "4.8.1")
